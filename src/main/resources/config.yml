@@ -1,0 +1,68 @@
+per-world-clear: false
+
+clear-nexo-items: false
+
+auto-removal:
+  enabled: true
+  type: whitelist
+  broadcast-message: '&8[&cUpozornění&8] &aÚspěšně &7bylo odstraněno &a+RemoveAmount&7 itemů!'
+  broadcast-removal: true
+  autoremoval-interval: 600
+  world-filter:
+    # - this_world <- Tento svět bude ignorován během mazání!
+  boat: false
+  falling-block: false
+  experience-orb: false
+  painting: false
+  projectile: false
+  item: true
+  itemframe: false
+  minecart: false
+  primed-tnt: true
+  item-filter:
+    - Dragon_Egg
+    - Echo_Shard
+    # - Stone <- Tento item-id bude ignorován během mazání!
+    # - Grass
+  remove-entities:
+    # - Arrow onGround
+    # - Snowball
+    # - Egg
+    # - Fireball
+    # - Boat !isMounted
+    # - Minecart !isMounted
+    # - MINECART_TNT
+    # - cow <- Tento mob-type bude ODSTRANĚN během mazání!
+    # - MINECART_MOB_SPAWNER
+    # - Pig liveTime=100 <- Tento mob bude ODSTRANĚN, pokud je naživu 100 ticků (5 sekund)
+    # - Minecart !isMounted <- Tato entita bude ODSTRANĚNA, pokud není osedlaná
+    # - Wolf !hasName <- Tato entita bude ODSTRANĚNA, pokud nemá jméno
+  warnings:
+    - 'time:540 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining &7sekund!'
+    - 'time:580 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining &7sekund!'
+    - 'time:597 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining &7sekund!'
+
+command-clear:
+  type: whitelist
+  broadcast-message: '&8[&cUpozornění&8] &aÚspěšně &7bylo odstraněno &a+RemoveAmount&7 itemů!'
+  broadcast-removal: true
+  boat: false
+  falling-block: false
+  experience-orb: false
+  painting: false
+  projectile: false
+  item: true
+  itemframe: false
+  minecart: false
+  primed-tnt: true
+  item-filter:
+    - Dragon_Egg
+    - Echo_Shard
+    # - Stone <- Tento item-id bude ignorován během mazání!
+    # - Grass
+  warnings:
+    - 'msg:&8[&cUpozornění&8] &7Proběhlo ruční úklidové mazání itemů v tomto světě!'
+
+# Tato sekce se používá pouze pokud je per-world-clear: true.
+# Plugin sem automaticky doplní všechny světy na serveru.
+worlds: {}
