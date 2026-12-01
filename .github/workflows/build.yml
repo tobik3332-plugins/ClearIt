@@ -28,7 +28,6 @@ jobs:
       - name: Calculate dynamic version from build count
         id: calc_version
         run: |
-          # Počet existujících workflow běhů + 1 pro aktuální běh
           TOTAL_RUNS=$(gh run list --limit 1000 --json databaseId --jq 'length' 2>/dev/null || echo "0")
           if [ -z "$TOTAL_RUNS" ] || [ "$TOTAL_RUNS" -eq 0 ]; then
             BUILD_NUM=${GITHUB_RUN_NUMBER:-1}
@@ -36,7 +35,6 @@ jobs:
             BUILD_NUM=$((TOTAL_RUNS + 1))
           fi
 
-          # Rozklad: 1-9 -> 0.0.X | 10-99 -> 0.<desitky>.<jednotky> | 100+ -> <stovky>.<desitky>.<jednotky>
           HUNDREDS=$(( (BUILD_NUM / 100) % 10 ))
           TENS=$(( (BUILD_NUM / 10) % 10 ))
           ONES=$(( BUILD_NUM % 10 ))
@@ -50,6 +48,21 @@ jobs:
           echo "Vypočítaná verze: ${VERSION_STR} -> ${JAR_NAME} (build #${BUILD_NUM})"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve latest available Paper API version
+        run: |
+          METADATA_URL="https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml"
+          LATEST_PAPER=$(curl -fsSL "$METADATA_URL" | sed -n 's:.*<latest>\(.*\)</latest>.*:\1:p' | head -n1)
+          if [ -z "$LATEST_PAPER" ]; then
+            LATEST_PAPER=$(curl -fsSL "$METADATA_URL" | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | tail -n1)
+          fi
+
+          if [ -n "$LATEST_PAPER" ]; then
+            echo "Použiji dostupnou verzi Paper API: ${LATEST_PAPER}"
+            sed -i "s|<paper.api.version>.*</paper.api.version>|<paper.api.version>${LATEST_PAPER}</paper.api.version>|" pom.xml
+          else
+            echo "Nepodařilo se načíst maven-metadata.xml z PaperMC, zůstává verze v pom.xml."
+          fi
 
       - name: Set Maven version
         run: mvn versions:set -DnewVersion=${{ steps.calc_version.outputs.version }} -DgenerateBackupPoms=false
