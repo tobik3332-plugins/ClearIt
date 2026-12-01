@@ -1,6 +1,7 @@
 package cz.clearit.plugin.config;
 
 import cz.clearit.plugin.ClearItPlugin;
+import cz.clearit.plugin.util.MessageUtil.TimeLabels;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
@@ -16,6 +17,30 @@ import java.util.Set;
 public class ConfigManager {
 
     public record WarningEntry(int time, String message) {
+    }
+
+    public record MessagesConfig(
+            String noPermissionClear,
+            String noPermissionAdmin,
+            String usageLagg,
+            String unknownSubcommand,
+            String worldNotFound,
+            String consoleSpecifyWorld,
+            String reloaded,
+            TimeLabels timeLabels
+    ) {
+        public static MessagesConfig defaults() {
+            return new MessagesConfig(
+                    "&8[&cUpozornění&8] &cNemáš oprávnění &7clearit.clear&c!",
+                    "&8[&cUpozornění&8] &cNemáš oprávnění &7clearit.admin&c!",
+                    "&8[&cUpozornění&8] &7Použití: &c/lagg clear [svět]&7, &c/lagg reload",
+                    "&8[&cUpozornění&8] &7Neznámý pod příkaz. Použij &c/lagg clear&7 nebo &c/lagg reload&7.",
+                    "&8[&cUpozornění&8] &cSvět &7+world &cnebyl nalezen!",
+                    "&8[&cUpozornění&8] &cZ konzole musíš specifikovat svět: &7/lagg clear <svět>",
+                    "&8[&cUpozornění&8] &aKonfigurace pluginu ClearIt byla úspěšně načtena!",
+                    TimeLabels.defaults()
+            );
+        }
     }
 
     public record RemovalSettings(
@@ -49,6 +74,7 @@ public class ConfigManager {
     private final ClearItPlugin plugin;
     private boolean perWorldClear;
     private boolean clearNexoItems;
+    private MessagesConfig messages;
     private RemovalSettings globalSettings;
     private RemovalSettings commandClearSettings;
     private final Map<String, WorldConfig> worldConfigs = new HashMap<>();
@@ -65,6 +91,7 @@ public class ConfigManager {
 
         this.perWorldClear = cfg.getBoolean("per-world-clear", false);
         this.clearNexoItems = cfg.getBoolean("clear-nexo-items", false);
+        this.messages = parseMessages(cfg.getConfigurationSection("messages"));
 
         ConfigurationSection autoSection = cfg.getConfigurationSection("auto-removal");
         this.globalSettings = parseRemovalSettings(autoSection, true);
@@ -74,6 +101,40 @@ public class ConfigManager {
 
         ensureAllWorldsInConfig(cfg);
         loadWorldConfigs(cfg);
+    }
+
+    private MessagesConfig parseMessages(ConfigurationSection section) {
+        MessagesConfig defaults = MessagesConfig.defaults();
+        if (section == null) {
+            return defaults;
+        }
+
+        ConfigurationSection timeSec = section.getConfigurationSection("time");
+        TimeLabels defaultLabels = TimeLabels.defaults();
+        TimeLabels timeLabels = (timeSec == null)
+                ? defaultLabels
+                : new TimeLabels(
+                timeSec.getString("second-singular", defaultLabels.secondSingular()),
+                timeSec.getString("second-few", defaultLabels.secondFew()),
+                timeSec.getString("second-many", defaultLabels.secondMany()),
+                timeSec.getString("minute-singular", defaultLabels.minuteSingular()),
+                timeSec.getString("minute-few", defaultLabels.minuteFew()),
+                timeSec.getString("minute-many", defaultLabels.minuteMany()),
+                timeSec.getString("hour-singular", defaultLabels.hourSingular()),
+                timeSec.getString("hour-few", defaultLabels.hourFew()),
+                timeSec.getString("hour-many", defaultLabels.hourMany())
+        );
+
+        return new MessagesConfig(
+                section.getString("no-permission-clear", defaults.noPermissionClear()),
+                section.getString("no-permission-admin", defaults.noPermissionAdmin()),
+                section.getString("usage-lagg", defaults.usageLagg()),
+                section.getString("unknown-subcommand", defaults.unknownSubcommand()),
+                section.getString("world-not-found", defaults.worldNotFound()),
+                section.getString("console-specify-world", defaults.consoleSpecifyWorld()),
+                section.getString("reloaded", defaults.reloaded()),
+                timeLabels
+        );
     }
 
     private void ensureAllWorldsInConfig(FileConfiguration cfg) {
@@ -105,9 +166,9 @@ public class ConfigManager {
                 ws.set("item-filter", List.of("Dragon_Egg", "Echo_Shard"));
                 ws.set("remove-entities", Collections.emptyList());
                 ws.set("warnings", List.of(
-                        "time:540 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining &7sekund!",
-                        "time:580 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining &7sekund!",
-                        "time:597 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining &7sekund!"
+                        "time:540 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining +remaining-unit&7!",
+                        "time:580 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining +remaining-unit&7!",
+                        "time:597 msg:&8[&cVarování&8] &7Všechny dropnuté itemy se odstraní za &c+remaining +remaining-unit&7!"
                 ));
                 changed = true;
             }
@@ -252,6 +313,10 @@ public class ConfigManager {
 
     public boolean isClearNexoItems() {
         return clearNexoItems;
+    }
+
+    public MessagesConfig getMessages() {
+        return messages;
     }
 
     public RemovalSettings getGlobalSettings() {
