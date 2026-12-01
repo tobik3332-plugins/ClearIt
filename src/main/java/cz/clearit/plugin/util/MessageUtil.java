@@ -17,30 +17,106 @@ public final class MessageUtil {
             .build();
     private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
 
+    public record TimeLabels(
+            String secondSingular,
+            String secondFew,
+            String secondMany,
+            String minuteSingular,
+            String minuteFew,
+            String minuteMany,
+            String hourSingular,
+            String hourFew,
+            String hourMany
+    ) {
+        public static TimeLabels defaults() {
+            return new TimeLabels(
+                    "sekunda", "sekundy", "sekund",
+                    "minuta", "minuty", "minut",
+                    "hodina", "hodiny", "hodin"
+            );
+        }
+
+        public String pluralizeSeconds(int amount) {
+            return pluralize(amount, secondSingular, secondFew, secondMany);
+        }
+
+        public String pluralizeMinutes(int amount) {
+            return pluralize(amount, minuteSingular, minuteFew, minuteMany);
+        }
+
+        public String pluralizeHours(int amount) {
+            return pluralize(amount, hourSingular, hourFew, hourMany);
+        }
+
+        private static String pluralize(int amount, String singular, String few, String many) {
+            int abs = Math.abs(amount);
+            if (abs == 1) {
+                return singular;
+            }
+            if (abs >= 2 && abs <= 4) {
+                return few;
+            }
+            return many;
+        }
+    }
+
     private MessageUtil() {
     }
 
     public static Component parse(String raw, Integer removedAmount, Integer remainingSeconds) {
+        return parse(raw, removedAmount, remainingSeconds, null, TimeLabels.defaults());
+    }
+
+    public static Component parse(String raw, Integer removedAmount, Integer remainingSeconds, String worldName, TimeLabels timeLabels) {
         if (raw == null || raw.isEmpty()) {
             return Component.empty();
         }
 
+        TimeLabels labels = (timeLabels != null) ? timeLabels : TimeLabels.defaults();
         String processed = raw;
+
+        if (worldName != null) {
+            processed = processed.replace("+world", worldName);
+        }
         if (removedAmount != null) {
             processed = processed.replace("+RemoveAmount", String.valueOf(removedAmount));
         }
         if (remainingSeconds != null) {
-            processed = processed.replace("+remaining", String.valueOf(remainingSeconds));
+            int sec = Math.max(0, remainingSeconds);
+            int mins = sec / 60;
+            int hrs = sec / 3600;
+
+            String formattedDynamicTime;
+            String unitWord;
+            int unitValue;
+
+            if (sec >= 3600 && sec % 3600 == 0) {
+                unitValue = hrs;
+                unitWord = labels.pluralizeHours(hrs);
+                formattedDynamicTime = hrs + " " + unitWord;
+            } else if (sec >= 60 && sec % 60 == 0) {
+                unitValue = mins;
+                unitWord = labels.pluralizeMinutes(mins);
+                formattedDynamicTime = mins + " " + unitWord;
+            } else {
+                unitValue = sec;
+                unitWord = labels.pluralizeSeconds(sec);
+                formattedDynamicTime = sec + " " + unitWord;
+            }
+
+            processed = processed
+                    .replace("+remaining-time", formattedDynamicTime)
+                    .replace("+remaining-unit", unitWord)
+                    .replace("+remaining-minutes", String.valueOf(mins))
+                    .replace("+remaining-hours", String.valueOf(hrs))
+                    .replace("+remaining", String.valueOf(unitValue));
         }
 
-        // Podpora &#RRGGBB -> <#RRGGBB> pro MiniMessage
         Matcher hexMatcher = HEX_AMPERSAND_PATTERN.matcher(processed);
         processed = hexMatcher.replaceAll("<#$1>");
 
-        // Pokud text obsahuje MiniMessage tagy (<red>, <#ff0000>, <gradient:...>), parsuj přes MiniMessage
         if (containsMiniMessageTag(processed)) {
             Component miniParsed = MINI_MESSAGE.deserialize(processed);
-            // Pokud zůstaly legacy & kódy, převedeme je také
             return LEGACY_SERIALIZER.deserialize(LEGACY_SERIALIZER.serialize(miniParsed).replace('§', '&'));
         }
 
