@@ -1,0 +1,18 @@
+name: ClearIt
+version: '${project.version}'
+main: cz.clearit.plugin.ClearItPlugin
+api-version: '26.3'
+softdepend:
+  - Nexo
+commands:
+  lagg:
+    description: Hlavni prikaz pro mazani itemu a spravu pluginu ClearIt
+    usage: /<command> <clear|reload> [world]
+    permission-message: '&8[&cUpozornění&8] &cNa tento příkaz nemáš oprávnění!'
+permissions:
+  clearit.clear:
+    description: Umoznuje pouzit /lagg clear
+    default: op
+  clearit.admin:
+    description: Umoznuje pouzit /lagg reload
+    default: op
