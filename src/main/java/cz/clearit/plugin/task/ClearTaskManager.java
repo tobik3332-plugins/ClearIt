@@ -6,6 +6,7 @@ import cz.clearit.plugin.config.ConfigManager;
 import cz.clearit.plugin.config.ConfigManager.RemovalSettings;
 import cz.clearit.plugin.config.ConfigManager.WarningEntry;
 import cz.clearit.plugin.util.MessageUtil;
+import cz.clearit.plugin.util.MessageUtil.TimeLabels;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -61,6 +62,7 @@ public class ClearTaskManager {
 
     private void tickSecond() {
         ConfigManager cfg = plugin.getConfigManager();
+        TimeLabels labels = cfg.getMessages().timeLabels();
         elapsedSeconds++;
 
         if (!cfg.isPerWorldClear()) {
@@ -69,10 +71,10 @@ public class ClearTaskManager {
                 return;
             }
             int interval = Math.max(1, settings.intervalSeconds());
-            handleWarningsForSettings(settings, interval, "global");
+            handleWarningsForSettings(settings, interval, "global", labels);
 
             if (elapsedSeconds >= interval) {
-                runAutoRemovalGlobal(settings);
+                runAutoRemovalGlobal(settings, labels);
                 elapsedSeconds = 0;
                 sentWarnings.clear();
             }
@@ -87,12 +89,12 @@ public class ClearTaskManager {
                 if (interval > maxInterval) {
                     maxInterval = interval;
                 }
-                handleWarningsForWorld(world, ws, interval);
+                handleWarningsForWorld(world, ws, interval, labels);
 
                 if (elapsedSeconds >= interval) {
                     int removed = clearEntitiesInWorld(world, ws, true);
                     if (ws.broadcastRemoval()) {
-                        Component msg = MessageUtil.parse(ws.broadcastMessage(), removed, null);
+                        Component msg = MessageUtil.parse(ws.broadcastMessage(), removed, null, world.getName(), labels);
                         world.getPlayers().forEach(p -> p.sendMessage(msg));
                     }
                 }
@@ -104,15 +106,15 @@ public class ClearTaskManager {
         }
     }
 
-    private void handleWarningsForSettings(RemovalSettings settings, int interval, String keyPrefix) {
+    private void handleWarningsForSettings(RemovalSettings settings, int interval, String keyPrefix, TimeLabels labels) {
         for (WarningEntry warning : settings.warnings()) {
             String key = keyPrefix + ":" + warning.time() + ":" + warning.message();
             if (elapsedSeconds == warning.time() && !sentWarnings.contains(key)) {
                 sentWarnings.add(key);
                 int remaining = Math.max(0, interval - elapsedSeconds);
-                Component msg = MessageUtil.parse(warning.message(), null, remaining);
                 for (World world : Bukkit.getWorlds()) {
                     if (!settings.worldFilter().contains(world.getName())) {
+                        Component msg = MessageUtil.parse(warning.message(), null, remaining, world.getName(), labels);
                         world.getPlayers().forEach(p -> p.sendMessage(msg));
                     }
                 }
@@ -120,19 +122,19 @@ public class ClearTaskManager {
         }
     }
 
-    private void handleWarningsForWorld(World world, RemovalSettings settings, int interval) {
+    private void handleWarningsForWorld(World world, RemovalSettings settings, int interval, TimeLabels labels) {
         for (WarningEntry warning : settings.warnings()) {
             String key = world.getName() + ":" + warning.time() + ":" + warning.message();
             if (elapsedSeconds == warning.time() && !sentWarnings.contains(key)) {
                 sentWarnings.add(key);
                 int remaining = Math.max(0, interval - elapsedSeconds);
-                Component msg = MessageUtil.parse(warning.message(), null, remaining);
+                Component msg = MessageUtil.parse(warning.message(), null, remaining, world.getName(), labels);
                 world.getPlayers().forEach(p -> p.sendMessage(msg));
             }
         }
     }
 
-    private void runAutoRemovalGlobal(RemovalSettings settings) {
+    private void runAutoRemovalGlobal(RemovalSettings settings, TimeLabels labels) {
         int totalRemoved = 0;
         for (World world : Bukkit.getWorlds()) {
             if (settings.worldFilter().contains(world.getName())) {
@@ -142,9 +144,9 @@ public class ClearTaskManager {
         }
 
         if (settings.broadcastRemoval()) {
-            Component msg = MessageUtil.parse(settings.broadcastMessage(), totalRemoved, null);
             for (World world : Bukkit.getWorlds()) {
                 if (!settings.worldFilter().contains(world.getName())) {
+                    Component msg = MessageUtil.parse(settings.broadcastMessage(), totalRemoved, null, world.getName(), labels);
                     world.getPlayers().forEach(p -> p.sendMessage(msg));
                 }
             }
@@ -152,21 +154,22 @@ public class ClearTaskManager {
     }
 
     public int executeCommandClear(World world) {
-        RemovalSettings cmdSettings = plugin.getConfigManager().getCommandClearSettings();
-        // Příkaz /lagg clear nikdy neničí entity (allowCustomEntities = false)
+        ConfigManager cfg = plugin.getConfigManager();
+        RemovalSettings cmdSettings = cfg.getCommandClearSettings();
+        TimeLabels labels = cfg.getMessages().timeLabels();
+
         int removed = clearEntitiesInWorld(world, cmdSettings, false);
 
         for (WarningEntry warning : cmdSettings.warnings()) {
-            Component warnMsg = MessageUtil.parse(warning.message(), removed, 0);
+            Component warnMsg = MessageUtil.parse(warning.message(), removed, 0, world.getName(), labels);
             world.getPlayers().forEach(p -> p.sendMessage(warnMsg));
         }
 
         if (cmdSettings.broadcastRemoval()) {
-            Component doneMsg = MessageUtil.parse(cmdSettings.broadcastMessage(), removed, null);
+            Component doneMsg = MessageUtil.parse(cmdSettings.broadcastMessage(), removed, null, world.getName(), labels);
             world.getPlayers().forEach(p -> p.sendMessage(doneMsg));
         }
 
-        // Resetuje časovač automatického mazání od začátku
         resetTimer();
         return removed;
     }
@@ -264,8 +267,7 @@ public class ClearTaskManager {
 
     private String getNexoIdSafe(ItemStack stack) {
         try {
-            String id = NexoItems.idFromItem(stack);
-            return id;
+            return NexoItems.idFromItem(stack);
         } catch (Throwable ignored) {
             return null;
         }
